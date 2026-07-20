@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>英文單字表與線上自動訂正</title>
+<style>
+:root{
+  --ink:#172033;--muted:#64748b;--line:#dbe4ef;--paper:#ffffff;
+  --soft:#f4f7fb;--accent:#3157a4;--accent2:#eaf0ff;--good:#16794c;--bad:#b42318;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC","PingFang TC","Microsoft JhengHei",Arial,sans-serif;background:var(--soft);color:var(--ink)}
+header{background:linear-gradient(120deg,#203d78,#4770c3);color:white;padding:24px 16px}
+header .wrap{max-width:1080px;margin:auto}
+h1{font-size:clamp(24px,4vw,38px);margin:0 0 8px}
+header p{margin:0;opacity:.92}
+main{max-width:1080px;margin:18px auto;padding:0 14px 40px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:16px;box-shadow:0 6px 22px rgba(32,61,120,.08);padding:18px;margin-bottom:16px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.tab-btn{border:1px solid var(--line);background:white;color:var(--ink);border-radius:999px;padding:10px 16px;font-weight:700;cursor:pointer}
+.tab-btn.active{background:var(--accent);border-color:var(--accent);color:white}
+.tab-panel{display:none}.tab-panel.active{display:block}
+.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:14px}
+label{font-weight:700;font-size:14px;display:block;margin-bottom:6px}
+input,select,button{font:inherit}
+input[type=text],select{width:100%;padding:11px 12px;border:1px solid #bdc9da;border-radius:10px;background:white}
+button.primary{border:0;background:var(--accent);color:white;border-radius:10px;padding:12px 16px;font-weight:800;cursor:pointer}
+button.secondary{border:1px solid #b8c7dc;background:white;color:var(--ink);border-radius:10px;padding:10px 14px;font-weight:700;cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}
+.note{background:#fff8e8;border:1px solid #f0d79a;padding:10px 12px;border-radius:10px;color:#6c5012;font-size:14px}
+.table-wrap{overflow:auto;border:1px solid var(--line);border-radius:12px}
+table{width:100%;border-collapse:collapse;background:white}
+th,td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top;text-align:left}
+th{background:#edf2fa;position:sticky;top:0;z-index:1}
+tr:last-child td{border-bottom:0}
+.en{font-weight:800}
+.muted{color:var(--muted);font-size:13px}
+.counter{font-weight:800;color:var(--accent)}
+.quiz-box{max-width:720px;margin:0 auto}
+.prompt{font-size:clamp(25px,5vw,38px);font-weight:900;line-height:1.35;margin:18px 0 6px}
+.direction{color:var(--muted);font-weight:700}
+.answer-row{display:flex;gap:10px;margin-top:14px}
+.answer-row input{flex:1;font-size:20px;padding:14px}
+.feedback{min-height:56px;margin-top:12px;padding:12px;border-radius:10px;display:none}
+.feedback.good{display:block;background:#e9f8f1;color:var(--good);border:1px solid #a9dfc5}
+.feedback.bad{display:block;background:#fff0ee;color:var(--bad);border:1px solid #f2b8b2}
+.progress{height:10px;border-radius:999px;background:#e7edf5;overflow:hidden;margin-top:12px}
+.progress>div{height:100%;background:var(--accent);width:0;transition:width .2s}
+.score{font-size:42px;font-weight:900;color:var(--accent);margin:8px 0}
+.result-actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.checkbox-line{display:flex;align-items:center;gap:8px;font-weight:700;margin-top:8px}
+.checkbox-line input{width:18px;height:18px}
+.hidden{display:none!important}
+.small{font-size:13px;color:var(--muted)}
+.section-title{font-size:20px;margin:20px 0 8px}
+footer{text-align:center;color:var(--muted);font-size:13px;padding:12px}
+@media(max-width:650px){
+  .answer-row{flex-direction:column}
+  th:nth-child(1),td:nth-child(1){display:none}
+  .card{padding:14px}
+}
+@media print{
+  body{background:white}
+  header,.tabs,#quizPanel .card-actions,.no-print,footer{display:none!important}
+  main{max-width:none;margin:0;padding:0}
+  .card{border:0;box-shadow:none;padding:0}
+  .table-wrap{overflow:visible;border:0}
+  th{position:static}
+  tr{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>英文單字表與線上自動訂正</h1>
+    <p>共 <strong id="totalCount"></strong> 個單字／片語｜支援手機、平板與電腦</p>
+  </div>
+</header>
+
+<main>
+  <div class="tabs no-print">
+    <button class="tab-btn active" data-tab="listPanel">單字表</button>
+    <button class="tab-btn" data-tab="quizPanel">線上測驗</button>
+  </div>
+
+  <section id="listPanel" class="tab-panel active">
+    <div class="card">
+      <div class="controls no-print">
+        <div>
+          <label for="listSection">範圍</label>
+          <select id="listSection"></select>
+        </div>
+        <div>
+          <label for="searchBox">搜尋單字或中文</label>
+          <input id="searchBox" type="text" placeholder="例如：anxiety、焦慮">
+        </div>
+        <div style="align-self:end">
+          <button class="secondary" id="printList">列印單字表</button>
+        </div>
+      </div>
+      <div class="muted no-print" style="margin-bottom:10px">目前顯示 <span id="visibleCount" class="counter"></span> 筆</div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>#</th><th>課文／對話</th><th>英文</th><th>中文</th></tr></thead>
+          <tbody id="wordRows"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="quizPanel" class="tab-panel">
+    <div id="setupCard" class="card">
+      <h2 style="margin-top:0">測驗設定</h2>
+      <div class="controls">
+        <div>
+          <label for="studentName">學生姓名</label>
+          <input id="studentName" type="text" placeholder="請輸入姓名">
+        </div>
+        <div>
+          <label for="studentClass">班級／座號</label>
+          <input id="studentClass" type="text" placeholder="例如：803／12">
+        </div>
+        <div>
+          <label for="quizSection">測驗範圍</label>
+          <select id="quizSection"></select>
+        </div>
+        <div>
+          <label for="directionSelect">出題方向</label>
+          <select id="directionSelect">
+            <option value="zh-en">看中文，輸入英文</option>
+            <option value="en-zh">看英文，輸入中文</option>
+            <option value="mixed">中英混合</option>
+          </select>
+        </div>
+        <div>
+          <label for="questionCount">題數</label>
+          <select id="questionCount">
+            <option value="10">10 題</option>
+            <option value="20" selected>20 題</option>
+            <option value="30">30 題</option>
+            <option value="50">50 題</option>
+            <option value="all">全部</option>
+          </select>
+        </div>
+      </div>
+      <label class="checkbox-line">
+        <input id="instantFeedback" type="checkbox">
+        練習模式：每題作答後立即顯示正確答案
+      </label>
+      <p class="small">未勾選時為考試模式，完成全部題目後才顯示答案。</p>
+      <button class="primary" id="startBtn">開始測驗</button>
+    </div>
+
+    <div id="quizCard" class="card hidden">
+      <div class="quiz-box">
+        <div style="display:flex;justify-content:space-between;gap:12px">
+          <span id="quizIdentity" class="muted"></span>
+          <span id="questionNumber" class="counter"></span>
+        </div>
+        <div class="progress"><div id="progressBar"></div></div>
+        <div id="questionDirection" class="direction"></div>
+        <div id="questionPrompt" class="prompt"></div>
+        <div id="questionSection" class="small"></div>
+        <div class="answer-row">
+          <input id="answerInput" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="請輸入答案">
+          <button class="primary" id="submitAnswer">送出</button>
+        </div>
+        <div id="feedback" class="feedback"></div>
+        <div style="margin-top:10px">
+          <button class="secondary hidden" id="nextBtn">下一題</button>
+          <button class="secondary no-print" id="quitBtn" style="float:right">結束測驗</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="resultCard" class="card hidden">
+      <h2 style="margin-top:0">測驗結果</h2>
+      <div id="resultIdentity" class="muted"></div>
+      <div id="resultScore" class="score"></div>
+      <div id="resultSummary"></div>
+      <div class="result-actions no-print">
+        <button class="primary" id="retryBtn">再測一次</button>
+        <button class="secondary" id="downloadCsv">下載作答結果 CSV</button>
+        <button class="secondary" id="printResult">列印結果</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>題號</th><th>題目</th><th>學生答案</th><th>正確答案</th><th>結果</th></tr></thead>
+          <tbody id="resultRows"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>本頁為單一 HTML 檔，不需安裝程式；自動訂正在學生裝置上完成。</footer>
+
+<script>
+const VOCAB = [{"id": 1, "section": "Selfies: Trend or Trouble?", "en": "trend", "zh": ["趨勢"], "enAnswers": ["trend"]}, {"id": 2, "section": "Selfies: Trend or Trouble?", "en": "angle", "zh": ["角度"], "enAnswers": ["angle"]}, {"id": 3, "section": "Selfies: Trend or Trouble?", "en": "be worthy of", "zh": ["值得", "配得上"], "enAnswers": ["be worthy of"]}, {"id": 4, "section": "Selfies: Trend or Trouble?", "en": "expert", "zh": ["專家"], "enAnswers": ["expert"]}, {"id": 5, "section": "Selfies: Trend or Trouble?", "en": "content", "zh": ["內容"], "enAnswers": ["content"]}, {"id": 6, "section": "Selfies: Trend or Trouble?", "en": "suggest", "zh": ["建議", "暗示"], "enAnswers": ["suggest"]}, {"id": 7, "section": "Selfies: Trend or Trouble?", "en": "be familiar with", "zh": ["熟悉"], "enAnswers": ["be familiar with"]}, {"id": 8, "section": "Selfies: Trend or Trouble?", "en": "pose", "zh": ["擺姿勢", "造成"], "enAnswers": ["pose"]}, {"id": 9, "section": "Selfies: Trend or Trouble?", "en": "concern", "zh": ["擔憂", "關切"], "enAnswers": ["concern"]}, {"id": 10, "section": "Selfies: Trend or Trouble?", "en": "desire", "zh": ["渴望", "慾望"], "enAnswers": ["desire"]}, {"id": 11, "section": "Selfies: Trend or Trouble?", "en": "claim", "zh": ["聲稱", "主張"], "enAnswers": ["claim"]}, {"id": 12, "section": "Dialogue：宗教與觀光", "en": "channel", "zh": ["頻道", "管道"], "enAnswers": ["channel"]}, {"id": 13, "section": "Dialogue：宗教與觀光", "en": "site", "zh": ["地點", "場所", "網站"], "enAnswers": ["site"]}, {"id": 14, "section": "Dialogue：宗教與觀光", "en": "lecture", "zh": ["演講", "講課"], "enAnswers": ["lecture"]}, {"id": 15, "section": "Dialogue：宗教與觀光", "en": "professor", "zh": ["教授"], "enAnswers": ["professor"]}, {"id": 16, "section": "Dialogue：宗教與觀光", "en": "religious", "zh": ["宗教的"], "enAnswers": ["religious"]}, {"id": 17, "section": "Dialogue：宗教與觀光", "en": "tourist", "zh": ["遊客", "觀光客"], "enAnswers": ["tourist"]}, {"id": 18, "section": "Dialogue：宗教與觀光", "en": "indeed", "zh": ["的確", "確實"], "enAnswers": ["indeed"]}, {"id": 19, "section": "Dialogue：宗教與觀光", "en": "consult", "zh": ["請教", "諮詢"], "enAnswers": ["consult"]}, {"id": 20, "section": "Dialogue：宗教與觀光", "en": "alien", "zh": ["外星人", "外國的"], "enAnswers": ["alien"]}, {"id": 21, "section": "Dialogue：宗教與觀光", "en": "ceremony", "zh": ["典禮", "儀式"], "enAnswers": ["ceremony"]}, {"id": 22, "section": "West Point: Training America's Leaders", "en": "military", "zh": ["軍事的", "軍方"], "enAnswers": ["military"]}, {"id": 23, "section": "West Point: Training America's Leaders", "en": "honor", "zh": ["榮譽", "尊敬"], "enAnswers": ["honor"]}, {"id": 24, "section": "West Point: Training America's Leaders", "en": "discipline", "zh": ["紀律"], "enAnswers": ["discipline"]}, {"id": 25, "section": "West Point: Training America's Leaders", "en": "moreover", "zh": ["此外", "而且"], "enAnswers": ["moreover"]}, {"id": 26, "section": "West Point: Training America's Leaders", "en": "degree", "zh": ["學位", "程度"], "enAnswers": ["degree"]}, {"id": 27, "section": "West Point: Training America's Leaders", "en": "percent", "zh": ["百分比", "百分率"], "enAnswers": ["percent"]}, {"id": 28, "section": "West Point: Training America's Leaders", "en": "value", "zh": ["價值", "重視"], "enAnswers": ["value"]}, {"id": 29, "section": "West Point: Training America's Leaders", "en": "graduate", "zh": ["畢業", "畢業生"], "enAnswers": ["graduate"]}, {"id": 30, "section": "West Point: Training America's Leaders", "en": "tough", "zh": ["嚴格的", "艱難的", "強硬的"], "enAnswers": ["tough"]}, {"id": 31, "section": "West Point: Training America's Leaders", "en": "inspect", "zh": ["檢查", "視察", "審查"], "enAnswers": ["inspect"]}, {"id": 32, "section": "West Point: Training America's Leaders", "en": "requirement", "zh": ["要求", "必要條件"], "enAnswers": ["requirement"]}, {"id": 33, "section": "Dialogue：焦慮與戶外活動", "en": "impatiently", "zh": ["不耐煩地"], "enAnswers": ["impatiently"]}, {"id": 34, "section": "Dialogue：焦慮與戶外活動", "en": "download", "zh": ["下載"], "enAnswers": ["download"]}, {"id": 35, "section": "Dialogue：焦慮與戶外活動", "en": "make an effort", "zh": ["努力"], "enAnswers": ["make an effort"]}, {"id": 36, "section": "Dialogue：焦慮與戶外活動", "en": "sensitive", "zh": ["敏感的"], "enAnswers": ["sensitive"]}, {"id": 37, "section": "Dialogue：焦慮與戶外活動", "en": "physical", "zh": ["身體的", "物理的"], "enAnswers": ["physical"]}, {"id": 38, "section": "Dialogue：焦慮與戶外活動", "en": "anxiety", "zh": ["焦慮"], "enAnswers": ["anxiety"]}, {"id": 39, "section": "Dialogue：焦慮與戶外活動", "en": "anxious", "zh": ["焦慮的"], "enAnswers": ["anxious"]}, {"id": 40, "section": "Dialogue：焦慮與戶外活動", "en": "for instance", "zh": ["例如"], "enAnswers": ["for instance"]}, {"id": 41, "section": "Dialogue：焦慮與戶外活動", "en": "accurate", "zh": ["準確的", "精確的"], "enAnswers": ["accurate"]}, {"id": 42, "section": "Dialogue：焦慮與戶外活動", "en": "outdoor", "zh": ["戶外的"], "enAnswers": ["outdoor"]}, {"id": 43, "section": "Dialogue：焦慮與戶外活動", "en": "strength", "zh": ["力量", "力氣", "優點"], "enAnswers": ["strength"]}, {"id": 44, "section": "Conflicts Between Parents and Teenagers", "en": "conflict", "zh": ["衝突"], "enAnswers": ["conflict"]}, {"id": 45, "section": "Conflicts Between Parents and Teenagers", "en": "issue", "zh": ["議題", "問題"], "enAnswers": ["issue"]}, {"id": 46, "section": "Conflicts Between Parents and Teenagers", "en": "household chore", "zh": ["家事", "家務"], "enAnswers": ["household chore"]}, {"id": 47, "section": "Conflicts Between Parents and Teenagers", "en": "independent", "zh": ["獨立的"], "enAnswers": ["independent"]}, {"id": 48, "section": "Conflicts Between Parents and Teenagers", "en": "normally", "zh": ["通常", "正常地"], "enAnswers": ["normally"]}, {"id": 49, "section": "Conflicts Between Parents and Teenagers", "en": "survey", "zh": ["調查"], "enAnswers": ["survey"]}, {"id": 50, "section": "Conflicts Between Parents and Teenagers", "en": "constantly", "zh": ["不斷地", "經常地"], "enAnswers": ["constantly"]}, {"id": 51, "section": "Conflicts Between Parents and Teenagers", "en": "regularly", "zh": ["定期地", "規律地"], "enAnswers": ["regularly"]}, {"id": 52, "section": "Conflicts Between Parents and Teenagers", "en": "hardly ever", "zh": ["幾乎從不"], "enAnswers": ["hardly ever"]}, {"id": 53, "section": "Conflicts Between Parents and Teenagers", "en": "occasionally", "zh": ["偶爾"], "enAnswers": ["occasionally"]}, {"id": 54, "section": "Dialogue：幸運與升職", "en": "eve", "zh": ["前夕"], "enAnswers": ["eve"]}, {"id": 55, "section": "Dialogue：幸運與升職", "en": "amazed", "zh": ["驚訝的", "大吃一驚的"], "enAnswers": ["amazed"]}, {"id": 56, "section": "Dialogue：幸運與升職", "en": "decade", "zh": ["十年"], "enAnswers": ["decade"]}, {"id": 57, "section": "Dialogue：幸運與升職", "en": "get stuck", "zh": ["卡住", "受困"], "enAnswers": ["get stuck"]}, {"id": 58, "section": "Dialogue：幸運與升職", "en": "fortune", "zh": ["運氣", "財富"], "enAnswers": ["fortune"]}, {"id": 59, "section": "Dialogue：幸運與升職", "en": "within", "zh": ["在…之內", "在...之內", "在之內"], "enAnswers": ["within"]}, {"id": 60, "section": "Dialogue：幸運與升職", "en": "garage", "zh": ["車庫", "汽車修理廠"], "enAnswers": ["garage"]}, {"id": 61, "section": "Dialogue：幸運與升職", "en": "crystal", "zh": ["水晶"], "enAnswers": ["crystal"]}, {"id": 62, "section": "Dialogue：幸運與升職", "en": "unbelievable", "zh": ["難以置信的", "不可思議的"], "enAnswers": ["unbelievable"]}, {"id": 63, "section": "Dialogue：幸運與升職", "en": "traffic jam", "zh": ["交通堵塞", "塞車"], "enAnswers": ["traffic jam"]}, {"id": 64, "section": "Dialogue：幸運與升職", "en": "male", "zh": ["男性的", "男性"], "enAnswers": ["male"]}, {"id": 65, "section": "Dialogue：幸運與升職", "en": "get promoted", "zh": ["升職", "升遷"], "enAnswers": ["get promoted"]}, {"id": 66, "section": "Editor Needed", "en": "chief", "zh": ["主要的", "最高級的", "主管"], "enAnswers": ["chief"]}, {"id": 67, "section": "Editor Needed", "en": "bulletin board", "zh": ["佈告欄", "布告欄"], "enAnswers": ["bulletin board"]}, {"id": 68, "section": "Editor Needed", "en": "position", "zh": ["職位", "位置"], "enAnswers": ["position"]}, {"id": 69, "section": "Editor Needed", "en": "be determined to", "zh": ["決心要", "下定決心"], "enAnswers": ["be determined to"]}, {"id": 70, "section": "Editor Needed", "en": "communication", "zh": ["溝通"], "enAnswers": ["communication"]}, {"id": 71, "section": "Editor Needed", "en": "include", "zh": ["包含"], "enAnswers": ["include"]}, {"id": 72, "section": "Editor Needed", "en": "announcement", "zh": ["公告", "宣布"], "enAnswers": ["announcement"]}, {"id": 73, "section": "Editor Needed", "en": "apply for", "zh": ["申請"], "enAnswers": ["apply for"]}, {"id": 74, "section": "Editor Needed", "en": "applicant", "zh": ["申請人", "求職者"], "enAnswers": ["applicant"]}, {"id": 75, "section": "Editor Needed", "en": "experienced", "zh": ["有經驗的"], "enAnswers": ["experienced"]}, {"id": 76, "section": "Editor Needed", "en": "be allowed to", "zh": ["被允許", "可以"], "enAnswers": ["be allowed to"]}, {"id": 77, "section": "Editor Needed", "en": "résumé", "zh": ["履歷", "履歷表"], "enAnswers": ["résumé", "resume", "resumé"]}, {"id": 78, "section": "Dialogue：修理與許可", "en": "dye", "zh": ["染色", "染料"], "enAnswers": ["dye"]}, {"id": 79, "section": "Dialogue：修理與許可", "en": "souvenir", "zh": ["紀念品"], "enAnswers": ["souvenir"]}, {"id": 80, "section": "Dialogue：修理與許可", "en": "repair", "zh": ["修理", "修補"], "enAnswers": ["repair"]}, {"id": 81, "section": "Dialogue：修理與許可", "en": "figure out", "zh": ["想出", "弄懂", "算出"], "enAnswers": ["figure out"]}, {"id": 82, "section": "Dialogue：修理與許可", "en": "tricky", "zh": ["棘手的", "難處理的"], "enAnswers": ["tricky"]}, {"id": 83, "section": "Dialogue：修理與許可", "en": "length", "zh": ["長度"], "enAnswers": ["length"]}, {"id": 84, "section": "Dialogue：修理與許可", "en": "necessary", "zh": ["必要的", "必需的"], "enAnswers": ["necessary"]}, {"id": 85, "section": "Dialogue：修理與許可", "en": "shorten", "zh": ["縮短"], "enAnswers": ["shorten"]}, {"id": 86, "section": "Dialogue：修理與許可", "en": "engine", "zh": ["引擎"], "enAnswers": ["engine"]}, {"id": 87, "section": "Dialogue：修理與許可", "en": "permission", "zh": ["許可", "允許"], "enAnswers": ["permission"]}, {"id": 88, "section": "Dialogue：修理與許可", "en": "fool", "zh": ["愚弄", "傻瓜"], "enAnswers": ["fool"]}, {"id": 89, "section": "Internet Slang", "en": "improvement", "zh": ["改善", "進步"], "enAnswers": ["improvement"]}, {"id": 90, "section": "Internet Slang", "en": "nowadays", "zh": ["現今", "現在"], "enAnswers": ["nowadays"]}, {"id": 91, "section": "Internet Slang", "en": "communicate", "zh": ["溝通", "傳達"], "enAnswers": ["communicate"]}, {"id": 92, "section": "Internet Slang", "en": "era", "zh": ["時代"], "enAnswers": ["era"]}, {"id": 93, "section": "Internet Slang", "en": "technology", "zh": ["科技", "技術"], "enAnswers": ["technology"]}, {"id": 94, "section": "Internet Slang", "en": "frequently", "zh": ["頻繁地", "常常"], "enAnswers": ["frequently"]}, {"id": 95, "section": "Internet Slang", "en": "commercial", "zh": ["商業的", "廣告"], "enAnswers": ["commercial"]}, {"id": 96, "section": "Internet Slang", "en": "rapidly", "zh": ["快速地", "迅速地"], "enAnswers": ["rapidly"]}, {"id": 97, "section": "Internet Slang", "en": "arouse", "zh": ["引起", "喚起"], "enAnswers": ["arouse"]}, {"id": 98, "section": "Internet Slang", "en": "term", "zh": ["詞語", "術語"], "enAnswers": ["term"]}, {"id": 99, "section": "Internet Slang", "en": "misunderstand", "zh": ["誤解"], "enAnswers": ["misunderstand"]}, {"id": 100, "section": "Internet Slang", "en": "meaning", "zh": ["意思", "意義"], "enAnswers": ["meaning"]}, {"id": 101, "section": "Dialogue：看獸醫與情緒", "en": "elevator", "zh": ["電梯"], "enAnswers": ["elevator"]}, {"id": 102, "section": "Dialogue：看獸醫與情緒", "en": "vet", "zh": ["獸醫"], "enAnswers": ["vet"]}, {"id": 103, "section": "Dialogue：看獸醫與情緒", "en": "down in the dumps", "zh": ["情緒低落", "垂頭喪氣"], "enAnswers": ["down in the dumps"]}, {"id": 104, "section": "Dialogue：看獸醫與情緒", "en": "beat", "zh": ["打敗", "勝過"], "enAnswers": ["beat"]}, {"id": 105, "section": "Dialogue：看獸醫與情緒", "en": "depressed", "zh": ["沮喪的", "憂鬱的"], "enAnswers": ["depressed"]}, {"id": 106, "section": "Dialogue：看獸醫與情緒", "en": "clinic", "zh": ["診所"], "enAnswers": ["clinic"]}, {"id": 107, "section": "Dialogue：看獸醫與情緒", "en": "junk food", "zh": ["垃圾食物", "垃圾食品"], "enAnswers": ["junk food"]}, {"id": 108, "section": "Dialogue：看獸醫與情緒", "en": "exhausted", "zh": ["精疲力盡的", "筋疲力盡的"], "enAnswers": ["exhausted"]}, {"id": 109, "section": "Dialogue：看獸醫與情緒", "en": "operation", "zh": ["手術", "操作"], "enAnswers": ["operation"]}, {"id": 110, "section": "Dialogue：看獸醫與情緒", "en": "in the mood", "zh": ["有心情", "有興致"], "enAnswers": ["in the mood"]}, {"id": 111, "section": "Emily Dickinson and Her Poems", "en": "fame", "zh": ["名聲", "聲譽"], "enAnswers": ["fame"]}, {"id": 112, "section": "Emily Dickinson and Her Poems", "en": "brilliant", "zh": ["傑出的", "聰明的", "燦爛的"], "enAnswers": ["brilliant"]}, {"id": 113, "section": "Emily Dickinson and Her Poems", "en": "influence", "zh": ["影響"], "enAnswers": ["influence"]}, {"id": 114, "section": "Emily Dickinson and Her Poems", "en": "influential", "zh": ["有影響力的"], "enAnswers": ["influential"]}, {"id": 115, "section": "Emily Dickinson and Her Poems", "en": "interact", "zh": ["互動"], "enAnswers": ["interact"]}, {"id": 116, "section": "Emily Dickinson and Her Poems", "en": "throughout", "zh": ["遍及", "在…期間", "在...期間"], "enAnswers": ["throughout"]}, {"id": 117, "section": "Emily Dickinson and Her Poems", "en": "conform", "zh": ["遵從", "符合"], "enAnswers": ["conform"]}, {"id": 118, "section": "Emily Dickinson and Her Poems", "en": "strategy", "zh": ["策略"], "enAnswers": ["strategy"]}, {"id": 119, "section": "Emily Dickinson and Her Poems", "en": "no wonder", "zh": ["難怪"], "enAnswers": ["no wonder"]}, {"id": 120, "section": "Emily Dickinson and Her Poems", "en": "convey", "zh": ["傳達"], "enAnswers": ["convey"]}, {"id": 121, "section": "Emily Dickinson and Her Poems", "en": "usage", "zh": ["用法"], "enAnswers": ["usage"]}, {"id": 122, "section": "Emily Dickinson and Her Poems", "en": "connect", "zh": ["連結", "連接"], "enAnswers": ["connect"]}, {"id": 123, "section": "Dialogue：婚禮", "en": "reception", "zh": ["婚宴", "接待會"], "enAnswers": ["reception"]}, {"id": 124, "section": "Dialogue：婚禮", "en": "bride", "zh": ["新娘"], "enAnswers": ["bride"]}, {"id": 125, "section": "Dialogue：婚禮", "en": "splendid", "zh": ["華麗的", "極佳的"], "enAnswers": ["splendid"]}, {"id": 126, "section": "Dialogue：婚禮", "en": "formal", "zh": ["正式的"], "enAnswers": ["formal"]}, {"id": 127, "section": "Dialogue：婚禮", "en": "ivory-colored", "zh": ["象牙色的"], "enAnswers": ["ivory-colored", "ivory colored"]}, {"id": 128, "section": "Dialogue：婚禮", "en": "bridegroom (groom)", "zh": ["新郎"], "enAnswers": ["bridegroom", "groom"]}, {"id": 129, "section": "Dialogue：婚禮", "en": "jewelry", "zh": ["珠寶", "首飾"], "enAnswers": ["jewelry"]}, {"id": 130, "section": "Dialogue：婚禮", "en": "region", "zh": ["地區"], "enAnswers": ["region"]}, {"id": 131, "section": "Dialogue：婚禮", "en": "religion", "zh": ["宗教"], "enAnswers": ["religion"]}, {"id": 132, "section": "Dialogue：婚禮", "en": "pattern", "zh": ["圖案", "模式"], "enAnswers": ["pattern"]}];
+
+const $ = id => document.getElementById(id);
+const state = { questions: [], index: 0, answers: [], waitingNext: false };
+
+function escapeHtml(s){
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
+}
+function normalizeEnglish(s){
+  return String(s || '')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+    .toLowerCase()
+    .replace(/[’']/g,'')
+    .replace(/[-_/]/g,' ')
+    .replace(/[().,;:!?]/g,' ')
+    .replace(/\s+/g,' ')
+    .trim();
+}
+function normalizeChinese(s){
+  return String(s || '')
+    .toLowerCase()
+    .replace(/[\s，。；：、！？「」『』（）()….\-]/g,'')
+    .trim();
+}
+function isCorrect(answer, q){
+  if(q.direction === 'zh-en'){
+    const a = normalizeEnglish(answer);
+    return q.enAnswers.some(x => normalizeEnglish(x) === a);
+  }
+  const a = normalizeChinese(answer);
+  return q.zh.some(x => normalizeChinese(x) === a);
+}
+function shuffle(arr){
+  const a = [...arr];
+  for(let i=a.length-1;i>0;i--){
+    const j = Math.floor(Math.random()*(i+1));
+    [a[i],a[j]]=[a[j],a[i]];
+  }
+  return a;
+}
+function sections(){
+  return [...new Set(VOCAB.map(v=>v.section))];
+}
+function fillSectionSelect(select, allLabel){
+  select.innerHTML = `<option value="__ALL__">${allLabel}</option>` +
+    sections().map(s=>`<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
+}
+function renderList(){
+  const section = $('listSection').value;
+  const keyword = $('searchBox').value.trim().toLowerCase();
+  const rows = VOCAB.filter(v => {
+    const inSection = section === '__ALL__' || v.section === section;
+    const hay = `${v.en} ${v.zh.join(' ')} ${v.section}`.toLowerCase();
+    return inSection && (!keyword || hay.includes(keyword));
+  });
+  $('visibleCount').textContent = rows.length;
+  $('wordRows').innerHTML = rows.map((v,i)=>`
+    <tr>
+      <td>${i+1}</td>
+      <td>${escapeHtml(v.section)}</td>
+      <td class="en">${escapeHtml(v.en)}</td>
+      <td>${escapeHtml(v.zh.join('／'))}</td>
+    </tr>`).join('');
+}
+function switchTab(id){
+  document.querySelectorAll('.tab-panel').forEach(p=>p.classList.toggle('active',p.id===id));
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.toggle('active',b.dataset.tab===id));
+}
+function startQuiz(){
+  const section = $('quizSection').value;
+  let pool = VOCAB.filter(v => section === '__ALL__' || v.section === section);
+  const wanted = $('questionCount').value === 'all' ? pool.length : Math.min(Number($('questionCount').value), pool.length);
+  pool = shuffle(pool).slice(0,wanted);
+  const mode = $('directionSelect').value;
+  state.questions = pool.map(v => ({
+    ...v,
+    direction: mode === 'mixed' ? (Math.random()<.5 ? 'zh-en':'en-zh') : mode
+  }));
+  state.index = 0;
+  state.answers = [];
+  state.waitingNext = false;
+
+  const name = $('studentName').value.trim() || '未填姓名';
+  const cls = $('studentClass').value.trim();
+  $('quizIdentity').textContent = cls ? `${name}｜${cls}` : name;
+  $('setupCard').classList.add('hidden');
+  $('resultCard').classList.add('hidden');
+  $('quizCard').classList.remove('hidden');
+  showQuestion();
+}
+function showQuestion(){
+  const q = state.questions[state.index];
+  const n = state.index + 1;
+  $('questionNumber').textContent = `第 ${n}／${state.questions.length} 題`;
+  $('progressBar').style.width = `${(state.index/state.questions.length)*100}%`;
+  $('questionSection').textContent = q.section;
+  if(q.direction === 'zh-en'){
+    $('questionDirection').textContent = '請看中文，輸入英文單字或片語';
+    $('questionPrompt').textContent = q.zh.join('／');
+  }else{
+    $('questionDirection').textContent = '請看英文，輸入中文意思';
+    $('questionPrompt').textContent = q.en;
+  }
+  $('answerInput').value = '';
+  $('answerInput').disabled = false;
+  $('submitAnswer').disabled = false;
+  $('feedback').className = 'feedback';
+  $('feedback').innerHTML = '';
+  $('nextBtn').classList.add('hidden');
+  state.waitingNext = false;
+  setTimeout(()=>$('answerInput').focus(),50);
+}
+function submitCurrent(){
+  if(state.waitingNext) return;
+  const answer = $('answerInput').value.trim();
+  if(!answer){ $('answerInput').focus(); return; }
+  const q = state.questions[state.index];
+  const ok = isCorrect(answer,q);
+  const correctDisplay = q.direction === 'zh-en' ? q.enAnswers.join('／') : q.zh.join('／');
+  const promptDisplay = q.direction === 'zh-en' ? q.zh.join('／') : q.en;
+  state.answers.push({
+    number: state.index+1,
+    prompt: promptDisplay,
+    answer,
+    correct: correctDisplay,
+    ok,
+    direction: q.direction,
+    section: q.section
+  });
+
+  if($('instantFeedback').checked){
+    $('answerInput').disabled = true;
+    $('submitAnswer').disabled = true;
+    $('feedback').className = `feedback ${ok?'good':'bad'}`;
+    $('feedback').innerHTML = ok
+      ? `✓ 正確`
+      : `✗ 不正確<br>正確答案：<strong>${escapeHtml(correctDisplay)}</strong>`;
+    $('nextBtn').textContent = state.index === state.questions.length-1 ? '查看結果' : '下一題';
+    $('nextBtn').classList.remove('hidden');
+    state.waitingNext = true;
+  }else{
+    advance();
+  }
+}
+function advance(){
+  if(state.index < state.questions.length-1){
+    state.index++;
+    showQuestion();
+  }else{
+    finishQuiz();
+  }
+}
+function finishQuiz(){
+  $('progressBar').style.width = '100%';
+  $('quizCard').classList.add('hidden');
+  $('resultCard').classList.remove('hidden');
+  const correct = state.answers.filter(a=>a.ok).length;
+  const total = state.answers.length;
+  const percent = total ? Math.round(correct/total*100) : 0;
+  const name = $('studentName').value.trim() || '未填姓名';
+  const cls = $('studentClass').value.trim();
+  const now = new Date().toLocaleString('zh-TW');
+  $('resultIdentity').textContent = `${name}${cls ? '｜'+cls : ''}｜${now}`;
+  $('resultScore').textContent = `${correct}／${total}（${percent} 分）`;
+  $('resultSummary').innerHTML = `<p>答對 <strong>${correct}</strong> 題，答錯 <strong>${total-correct}</strong> 題。</p>`;
+  $('resultRows').innerHTML = state.answers.map(a=>`
+    <tr>
+      <td>${a.number}</td>
+      <td>${escapeHtml(a.prompt)}<div class="small">${escapeHtml(a.section)}</div></td>
+      <td>${escapeHtml(a.answer)}</td>
+      <td>${escapeHtml(a.correct)}</td>
+      <td style="font-weight:800;color:${a.ok?'var(--good)':'var(--bad)'}">${a.ok?'正確':'錯誤'}</td>
+    </tr>`).join('');
+}
+function quitQuiz(){
+  if(state.answers.length === 0){
+    $('quizCard').classList.add('hidden');
+    $('setupCard').classList.remove('hidden');
+  }else{
+    finishQuiz();
+  }
+}
+function downloadResults(){
+  const name = $('studentName').value.trim() || '未填姓名';
+  const cls = $('studentClass').value.trim();
+  const correct = state.answers.filter(a=>a.ok).length;
+  const lines = [
+    ['姓名',name],
+    ['班級座號',cls],
+    ['得分',`${correct}/${state.answers.length}`],
+    [],
+    ['題號','範圍','題目','學生答案','正確答案','結果']
+  ];
+  state.answers.forEach(a=>lines.push([a.number,a.section,a.prompt,a.answer,a.correct,a.ok?'正確':'錯誤']));
+  const csv = '\uFEFF' + lines.map(row=>row.map(cell=>`"${String(cell??'').replace(/"/g,'""')}"`).join(',')).join('\r\n');
+  const blob = new Blob([csv],{type:'text/csv;charset=utf-8'});
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `英文單字測驗_${name}_${new Date().toISOString().slice(0,10)}.csv`;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+$('totalCount').textContent = VOCAB.length;
+fillSectionSelect($('listSection'),'全部範圍');
+fillSectionSelect($('quizSection'),'全部範圍');
+renderList();
+
+document.querySelectorAll('.tab-btn').forEach(btn=>btn.addEventListener('click',()=>switchTab(btn.dataset.tab)));
+$('listSection').addEventListener('change',renderList);
+$('searchBox').addEventListener('input',renderList);
+$('printList').addEventListener('click',()=>window.print());
+$('startBtn').addEventListener('click',startQuiz);
+$('submitAnswer').addEventListener('click',submitCurrent);
+$('answerInput').addEventListener('keydown',e=>{
+  if(e.key==='Enter'){
+    e.preventDefault();
+    state.waitingNext ? advance() : submitCurrent();
+  }
+});
+$('nextBtn').addEventListener('click',advance);
+$('quitBtn').addEventListener('click',quitQuiz);
+$('retryBtn').addEventListener('click',()=>{
+  $('resultCard').classList.add('hidden');
+  $('setupCard').classList.remove('hidden');
+});
+$('downloadCsv').addEventListener('click',downloadResults);
+$('printResult').addEventListener('click',()=>window.print());
+</script>
+</body>
+</html>
